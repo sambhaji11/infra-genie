@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🧞 InfraGenie - AI IaC Generator</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" rel="stylesheet">
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css" rel="stylesheet">
+    <style>
+        :root {
+            --genie-primary: #6c5ce7;
+            --genie-secondary: #a29bfe;
+            --genie-bg: #0f0f23;
+            --genie-card: #1a1a2e;
+            --genie-text: #e4e4e7;
+            --genie-accent: #00d2ff;
+        }
+        body {
+            background: var(--genie-bg);
+            color: var(--genie-text);
+            font-family: 'Inter', -apple-system, sans-serif;
+            min-height: 100vh;
+        }
+        .hero {
+            background: linear-gradient(135deg, var(--genie-primary), #0984e3, var(--genie-accent));
+            padding: 3rem 0;
+            text-align: center;
+            margin-bottom: 2rem;
+        }
+        .hero h1 {
+            font-size: 3rem;
+            font-weight: 800;
+        }
+        .hero p {
+            font-size: 1.2rem;
+            opacity: 0.9;
+        }
+        .card-dark {
+            background: var(--genie-card);
+            border: 1px solid #2d2d44;
+            border-radius: 12px;
+        }
+        .form-control, .form-select {
+            background: #16213e;
+            border-color: #2d2d44;
+            color: var(--genie-text);
+        }
+        .form-control:focus, .form-select:focus {
+            background: #16213e;
+            color: var(--genie-text);
+            border-color: var(--genie-accent);
+            box-shadow: 0 0 0 0.2rem rgba(0,210,255,0.25);
+        }
+        .btn-genie {
+            background: linear-gradient(135deg, var(--genie-primary), #0984e3);
+            border: none;
+            color: white;
+            padding: 12px 32px;
+            font-size: 1.1rem;
+            font-weight: 600;
+            border-radius: 8px;
+            transition: all 0.3s;
+        }
+        .btn-genie:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 8px 25px rgba(108,92,231,0.4);
+            color: white;
+        }
+        .file-tab {
+            cursor: pointer;
+            padding: 8px 16px;
+            border-radius: 8px 8px 0 0;
+            font-size: 0.85rem;
+            background: #16213e;
+            border: 1px solid #2d2d44;
+            color: var(--genie-text);
+            transition: all 0.2s;
+        }
+        .file-tab.active {
+            background: var(--genie-primary);
+            border-color: var(--genie-primary);
+            color: white;
+        }
+        .code-block {
+            background: #0d1117;
+            border-radius: 0 8px 8px 8px;
+            padding: 1rem;
+            max-height: 500px;
+            overflow-y: auto;
+            font-size: 0.85rem;
+        }
+        .severity-CRITICAL { color: #ff4757; font-weight: bold; }
+        .severity-HIGH { color: #ff6b6b; }
+        .severity-MEDIUM { color: #ffa502; }
+        .severity-LOW { color: #2ed573; }
+        .spinner-overlay {
+            display: none;
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.8);
+            z-index: 9999;
+            justify-content: center;
+            align-items: center;
+            flex-direction: column;
+        }
+        .spinner-overlay.active { display: flex; }
+        .genie-lamp {
+            font-size: 4rem;
+            animation: float 2s ease-in-out infinite;
+        }
+        @keyframes float {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-15px); }
+        }
+        .badge-format {
+            font-size: 0.75rem;
+            padding: 4px 10px;
+            border-radius: 20px;
+        }
+        .mermaid-container {
+            background: white;
+            border-radius: 8px;
+            padding: 1rem;
+            min-height: 200px;
+        }
+    </style>
+</head>
+<body>
+    <!-- Hero -->
+    <div class="hero">
+        <div class="container">
+            <h1>🧞 InfraGenie</h1>
+            <p>Describe your architecture in plain English → Get production-ready IaC</p>
+            <div class="mt-3">
+                <span class="badge bg-light text-dark badge-format me-1"><i class="fab fa-hashicorp"></i> Terraform</span>
+                <span class="badge bg-light text-dark badge-format me-1"><i class="fab fa-docker"></i> Docker</span>
+                <span class="badge bg-light text-dark badge-format me-1"><i class="fas fa-dharmachakra"></i> Kubernetes</span>
+                <span class="badge bg-light text-dark badge-format me-1"><i class="fas fa-ship"></i> Helm</span>
+                <span class="badge bg-light text-dark badge-format"><i class="fab fa-docker"></i> Compose</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Spinner Overlay -->
+    <div class="spinner-overlay" id="spinner">
+        <div class="genie-lamp">🧞</div>
+        <h3 class="text-white mt-3">Your wish is my command...</h3>
+        <p class="text-white-50" id="spinnerStatus">Parsing architecture description...</p>
+    </div>
+
+    <div class="container pb-5">
+        <div class="row">
+            <!-- Input Form -->
+            <div class="col-lg-5">
+                <div class="card card-dark p-4">
+                    <h4><i class="fas fa-magic me-2"></i>Make a Wish</h4>
+                    <hr style="border-color:#2d2d44">
+                    <form id="generateForm">
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Architecture Description</label>
+                            <textarea class="form-control" id="description" rows="6"
+                                placeholder="Example: I need a microservices architecture on AWS with a Spring Boot API gateway, a user service with PostgreSQL, an order service with MongoDB, Redis for caching, and an S3 bucket for file uploads. The API should be publicly accessible through a load balancer."
+                                required minlength="10" maxlength="5000"></textarea>
+                            <small class="text-muted">Describe what you want to build — be as detailed as you like!</small>
+                        </div>
+                        <div class="row mb-3">
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Cloud Provider</label>
+                                <select class="form-select" id="cloudProvider" required>
+                                    <option value="aws">☁️ AWS</option>
+                                    <option value="azure">🔷 Azure</option>
+                                    <option value="gcp">🌐 GCP</option>
+                                </select>
+                            </div>
+                            <div class="col-6">
+                                <label class="form-label fw-semibold">Environment</label>
+                                <select class="form-select" id="environment">
+                                    <option value="dev">🛠️ Dev</option>
+                                    <option value="staging">🧪 Staging</option>
+                                    <option value="production">🚀 Production</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label fw-semibold">Output Formats</label>
+                            <div class="d-flex flex-wrap gap-2">
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="terraform" id="fmtTerraform" checked>
+                                    <label class="form-check-label" for="fmtTerraform">Terraform</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="dockerfile" id="fmtDocker" checked>
+                                    <label class="form-check-label" for="fmtDocker">Dockerfile</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="kubernetes" id="fmtK8s" checked>
+                                    <label class="form-check-label" for="fmtK8s">Kubernetes</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="helm" id="fmtHelm">
+                                    <label class="form-check-label" for="fmtHelm">Helm</label>
+                                </div>
+                                <div class="form-check">
+                                    <input class="form-check-input" type="checkbox" value="docker-compose" id="fmtCompose" checked>
+                                    <label class="form-check-label" for="fmtCompose">Compose</label>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="form-check mb-3">
+                            <input class="form-check-input" type="checkbox" id="securityScan" checked>
+                            <label class="form-check-label" for="securityScan">
+                                <i class="fas fa-shield-alt me-1"></i> Run security scan
+                            </label>
+                        </div>
+                        <button type="submit" class="btn btn-genie w-100">
+                            <i class="fas fa-wand-magic-sparkles me-2"></i>Generate IaC
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Results -->
+            <div class="col-lg-7" id="resultsPanel" style="display:none">
+                <div class="card card-dark p-4 mb-3">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <h4><i class="fas fa-file-code me-2"></i>Generated Files</h4>
+                        <button class="btn btn-sm btn-outline-light" id="downloadAll">
+                            <i class="fas fa-download me-1"></i> Download All
+                        </button>
+                    </div>
+                    <hr style="border-color:#2d2d44">
+                    <div class="d-flex flex-wrap gap-1 mb-2" id="fileTabs"></div>
+                    <div class="code-block" id="codeContent">
+                        <pre><code id="codeText"></code></pre>
+                    </div>
+                </div>
+
+                <!-- Architecture Diagram -->
+                <div class="card card-dark p-4 mb-3">
+                    <h5><i class="fas fa-project-diagram me-2"></i>Architecture Diagram</h5>
+                    <hr style="border-color:#2d2d44">
+                    <div class="mermaid-container" id="diagramContainer">
+                        <pre class="mermaid" id="mermaidDiagram"></pre>
+                    </div>
+                </div>
+
+                <!-- Summary -->
+                <div class="card card-dark p-4 mb-3">
+                    <h5><i class="fas fa-book me-2"></i>Architecture Summary</h5>
+                    <hr style="border-color:#2d2d44">
+                    <div id="summaryContent" class="text-muted"></div>
+                </div>
+
+                <!-- Security Findings -->
+                <div class="card card-dark p-4" id="securityPanel" style="display:none">
+                    <h5><i class="fas fa-shield-alt me-2"></i>Security Findings</h5>
+                    <hr style="border-color:#2d2d44">
+                    <div id="securityFindings"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+    <script>
+        mermaid.initialize({ startOnLoad: false, theme: 'default' });
+
+        let generatedFiles = {};
+        const statusMessages = [
+            'Parsing architecture description...',
+            'Analyzing cloud resources...',
+            'Generating Terraform modules...',
+            'Building Dockerfiles...',
+            'Creating Kubernetes manifests...',
+            'Running security scan...',
+            'Generating architecture diagram...',
+            'Almost there...'
+        ];
+
+        document.getElementById('generateForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+
+            const formats = [];
+            document.querySelectorAll('input[type=checkbox][value]:checked').forEach(cb => {
+                if (cb.id !== 'securityScan') formats.push(cb.value);
+            });
+
+            const request = {
+                description: document.getElementById('description').value,
+                cloudProvider: document.getElementById('cloudProvider').value,
+                environment: document.getElementById('environment').value,
+                outputFormats: formats,
+                enableSecurityScan: document.getElementById('securityScan').checked
+            };
+
+            // Show spinner
+            const spinner = document.getElementById('spinner');
+            spinner.classList.add('active');
+            let msgIdx = 0;
+            const statusInterval = setInterval(() => {
+                document.getElementById('spinnerStatus').textContent =
+                    statusMessages[msgIdx % statusMessages.length];
+                msgIdx++;
+            }, 3000);
+
+            try {
+                const response = await fetch('/api/v1/generate', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(request)
+                });
+
+                if (!response.ok) {
+                    const error = await response.json();
+                    throw new Error(error.message || 'Generation failed');
+                }
+
+                const data = await response.json();
+                displayResults(data);
+            } catch (err) {
+                alert('Error: ' + err.message);
+            } finally {
+                clearInterval(statusInterval);
+                spinner.classList.remove('active');
+            }
+        });
+
+        function displayResults(data) {
+            generatedFiles = data.generatedFiles || {};
+            const filenames = Object.keys(generatedFiles);
+
+            // File tabs
+            const tabsContainer = document.getElementById('fileTabs');
+            tabsContainer.innerHTML = '';
+            filenames.forEach((name, idx) => {
+                const tab = document.createElement('span');
+                tab.className = 'file-tab' + (idx === 0 ? ' active' : '');
+                tab.textContent = name.split('/').pop();
+                tab.title = name;
+                tab.onclick = () => {
+                    document.querySelectorAll('.file-tab').forEach(t => t.classList.remove('active'));
+                    tab.classList.add('active');
+                    showFile(name);
+                };
+                tabsContainer.appendChild(tab);
+            });
+
+            if (filenames.length > 0) showFile(filenames[0]);
+
+            // Summary
+            document.getElementById('summaryContent').innerHTML =
+                data.architectureSummary ? data.architectureSummary.replace(/\n/g, '<br>') : 'N/A';
+
+            // Diagram
+            try {
+                const diagramEl = document.getElementById('mermaidDiagram');
+                diagramEl.textContent = data.architectureDiagram || 'graph TD\n  A[No diagram]';
+                mermaid.run({ nodes: [diagramEl] });
+            } catch (e) {
+                console.warn('Mermaid rendering failed', e);
+            }
+
+            // Security
+            const findings = data.securityFindings || [];
+            const secPanel = document.getElementById('securityPanel');
+            const secContent = document.getElementById('securityFindings');
+            if (findings.length > 0) {
+                secPanel.style.display = 'block';
+                secContent.innerHTML = findings.map(f => `
+                    <div class="mb-2 p-2" style="background:#16213e;border-radius:8px">
+                        <span class="severity-${f.severity}"><i class="fas fa-exclamation-triangle me-1"></i>${f.severity}</span>
+                        <strong class="ms-2">${f.resource}</strong>
+                        <p class="mb-1 mt-1">${f.finding}</p>
+                        <small class="text-success"><i class="fas fa-lightbulb me-1"></i>${f.recommendation}</small>
+                    </div>
+                `).join('');
+            } else {
+                secPanel.style.display = 'block';
+                secContent.innerHTML = '<p class="text-success"><i class="fas fa-check-circle me-1"></i>No security issues found!</p>';
+            }
+
+            document.getElementById('resultsPanel').style.display = 'block';
+        }
+
+        function showFile(filename) {
+            const content = generatedFiles[filename] || '';
+            const codeEl = document.getElementById('codeText');
+            codeEl.textContent = content;
+            hljs.highlightElement(codeEl);
+        }
+
+        // Download all as ZIP (simple text download fallback)
+        document.getElementById('downloadAll')?.addEventListener('click', () => {
+            Object.entries(generatedFiles).forEach(([name, content]) => {
+                const blob = new Blob([content], { type: 'text/plain' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = name.replace(/\//g, '_');
+                a.click();
+            });
+        });
+    </script>
+</body>
+</html>
+

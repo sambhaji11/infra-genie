@@ -1,0 +1,16 @@
+.git
+.gitignore
+.idea
+*.iml
+target/
+!target/*.jar
+docker/
+k8s/
+docs/
+*.md
+.env
+.env.*
+.mvn/
+mvnw
+mvnw.cmd
+

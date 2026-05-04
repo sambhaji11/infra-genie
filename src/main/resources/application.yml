@@ -1,0 +1,56 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: infra-genie
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY:your-api-key-here}
+      chat:
+        options:
+          model: gpt-4o
+          temperature: 0.3
+          max-tokens: 4096
+
+# Application-specific configuration
+infragenie:
+  supported-providers:
+    - aws
+    - azure
+    - gcp
+  supported-outputs:
+    - terraform
+    - dockerfile
+    - kubernetes
+    - helm
+    - docker-compose
+  security:
+    enforce-best-practices: true
+    scan-on-generate: true
+
+# Actuator
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,metrics,prometheus
+  endpoint:
+    health:
+      show-details: when-authorized
+
+# Swagger
+springdoc:
+  api-docs:
+    path: /api-docs
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+
+# Logging
+logging:
+  level:
+    com.infragenie: DEBUG
+    org.springframework.ai: DEBUG
+
